@@ -47,7 +47,7 @@ import java.util.TreeSet;
 public class MCVersionMappingRegistry {
 
     // Hardcoded latest version to validate cache
-    private static final MCVersion LATEST_VERSION = MCVersion.of(26, 3, 0);
+    private static final MCVersion LATEST_VERSION = MCVersion.of(26, 4, 0);
 
     private final Gson gson = new Gson();
     @Getter
@@ -102,7 +102,12 @@ public class MCVersionMappingRegistry {
 
     protected boolean isCacheValid() {
         MCVersionMapping mapping = this.findMapping(LATEST_VERSION);
-        return mapping != null;
+        // findMapping falls back to the closest older version, so a cache that predates
+        // LATEST_VERSION would still resolve to something; require the exact version.
+        return mapping != null
+                && mapping.getMajor() == LATEST_VERSION.getMajor()
+                && mapping.getMinor() == LATEST_VERSION.getMinor()
+                && mapping.getPatch() == LATEST_VERSION.getPatch();
     }
 
     public MCVersionMapping findMapping(int major, int minor, int patch) {
