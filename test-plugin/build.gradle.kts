@@ -23,7 +23,7 @@ dependencies {
 }
 
 runServer {
-    version = "26.3"
+    version = "26.4"
     javaVersion.set(JavaVersion.VERSION_25)
 }
 

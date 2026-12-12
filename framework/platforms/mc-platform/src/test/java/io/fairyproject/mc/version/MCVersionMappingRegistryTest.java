@@ -51,6 +51,13 @@ public class MCVersionMappingRegistryTest {
         Assertions.assertTrue(registry.isCacheValid());
     }
 
+    @Test
+    public void isCacheValid_onlyOlderVersions_shouldReturnFalse() {
+        MCVersionMappingRegistry registry = new MCVersionMappingRegistry();
+        registry.register(new MCVersionMapping(26, 3, 0, false, true, 777));
+        Assertions.assertFalse(registry.isCacheValid());
+    }
+
     @Nested
     class FindMapping {
 
@@ -129,6 +136,7 @@ public class MCVersionMappingRegistryTest {
             Assertions.assertEquals(340, registry.findMapping(1, 12, 2).getProtocolVersion());
             Assertions.assertEquals(47, registry.findMapping(1, 8, 9).getProtocolVersion());
             Assertions.assertEquals(777, registry.findMapping(26, 3, 0).getProtocolVersion());
+            Assertions.assertEquals(778, registry.findMapping(26, 4, 0).getProtocolVersion());
         }
 
         @Test

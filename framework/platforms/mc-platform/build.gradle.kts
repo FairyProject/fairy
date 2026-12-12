@@ -15,7 +15,7 @@ dependencies {
     api("net.kyori:adventure-text-serializer-gson-legacy-impl:4.26.1")
     api("net.kyori:adventure-text-serializer-plain:4.26.1")
 
-    api("com.github.retrooper:packetevents-api:2.14.0") {
+    api("com.github.retrooper:packetevents-api:2.15.0") {
         exclude(group = "net.kyori")
     }
 
