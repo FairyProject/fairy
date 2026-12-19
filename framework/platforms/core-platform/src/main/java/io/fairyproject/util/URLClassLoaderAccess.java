@@ -175,10 +175,6 @@ public abstract class URLClassLoaderAccess {
      */
     private static class ClassPath {
 
-        private interface FieldReader {
-            Object read(Class<?> type, Object instance, String name) throws NoSuchFieldException;
-        }
-
         // Java 27+ keeps a single list
         private final Collection<URL> searchPath;
         // Up to Java 26: the URLs not opened yet, and every URL
@@ -220,6 +216,10 @@ public abstract class URLClassLoaderAccess {
                     this.pathURLs.add(url);
                 }
             }
+        }
+
+        private interface FieldReader {
+            Object read(Class<?> type, Object instance, String name) throws NoSuchFieldException;
         }
     }
 
