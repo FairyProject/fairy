@@ -24,74 +24,88 @@
 
 package io.fairyproject.bukkit.events;
 
-import io.fairyproject.bukkit.events.handler.HandlerListCollection;
+import io.fairyproject.bukkit.FairyBukkitPlatform;
 import io.fairyproject.bukkit.listener.RegisterAsListener;
 import io.fairyproject.container.InjectableComponent;
-import io.fairyproject.container.PostInitialize;
-import io.fairyproject.log.Log;
+import io.fairyproject.util.AccessUtil;
 import lombok.RequiredArgsConstructor;
-import org.bukkit.event.*;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.plugin.EventExecutor;
+import org.bukkit.plugin.RegisteredListener;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 @InjectableComponent
 @RequiredArgsConstructor
 @RegisterAsListener
-public class GlobalEventListener implements Listener {
+public class GlobalEventListener implements Listener, EventExecutor {
 
     private final List<Consumer<Event>> listeners = new ArrayList<>();
-
-    @PostInitialize
-    public void onPostInitialize() {
-        Log.info("Attempting to inject global event listeners...");
-
-        try {
-            HandlerListCollection collection = new HandlerListCollection(HandlerList.getHandlerLists(), this);
-            Field allLists = HandlerList.class.getDeclaredField("allLists");
-            if (Modifier.isFinal(allLists.getModifiers())) {
-                // 1.21.5 became final for no reason
-
-                Class<?> unsafeClass;
-                try {
-                    unsafeClass = Class.forName("sun.misc.Unsafe");
-                } catch (ClassNotFoundException e) {
-                    unsafeClass = Class.forName("jdk.internal.misc.Unsafe");
-                }
-                final Field unsafeField = unsafeClass.getDeclaredField("theUnsafe");
-                unsafeField.setAccessible(true);
-                final Object unsafe = unsafeField.get(null);
-
-                final Method staticFieldBaseMethod = unsafeClass.getDeclaredMethod("staticFieldBase", Field.class);
-                final Method staticFieldOffsetMethod = unsafeClass.getDeclaredMethod("staticFieldOffset", Field.class);
-                final Method putObjectMethod = unsafeClass.getDeclaredMethod("putObject", Object.class, long.class, Object.class);
-                final Object staticFieldBase = staticFieldBaseMethod.invoke(unsafe, allLists);
-                final long staticFieldOffset = (Long) staticFieldOffsetMethod.invoke(unsafe, allLists);
-                putObjectMethod.invoke(unsafe, staticFieldBase, staticFieldOffset, collection);
-            } else {
-                allLists.setAccessible(true);
-                allLists.set(null, collection);
-            }
-        } catch (Throwable throwable) {
-            Log.error("Failed to inject global event listeners, some features may not work properly. (are you using a JDK?)", throwable);
-            throwable.printStackTrace();
-            return;
-        }
-
-        Log.info("Successfully injected global event listeners.");
-    }
+    private final Set<Class<?>> eventTypes = ConcurrentHashMap.newKeySet();
+    private final Set<HandlerList> handlerLists = Collections.newSetFromMap(new IdentityHashMap<>());
 
     public void addListener(Consumer<Event> listener) {
         this.listeners.add(listener);
+    }
+
+    public void listenTo(Class<? extends Event> eventType) {
+        if (!this.eventTypes.add(eventType)) {
+            return;
+        }
+
+        HandlerList handlerList = findHandlerList(eventType);
+        if (handlerList == null) {
+            return;
+        }
+
+        synchronized (this.handlerLists) {
+            if (!this.handlerLists.add(handlerList)) {
+                return;
+            }
+        }
+
+        handlerList.register(new RegisteredListener(this, this, EventPriority.NORMAL, FairyBukkitPlatform.PLUGIN, false));
+    }
+
+    @Override
+    public void execute(@NotNull Listener listener, @NotNull Event event) {
+        this.onEventFired(event);
     }
 
     public void onEventFired(Event event) {
         for (Consumer<Event> listener : this.listeners) {
             listener.accept(event);
         }
+    }
+
+    private static @Nullable HandlerList findHandlerList(Class<?> eventType) {
+        for (Class<?> type = eventType; type != null && type != Event.class && Event.class.isAssignableFrom(type); type = type.getSuperclass()) {
+            Method method;
+            try {
+                method = type.getDeclaredMethod("getHandlerList");
+            } catch (NoSuchMethodException ex) {
+                continue;
+            }
+
+            try {
+                return (HandlerList) AccessUtil.setAccessible(method).invoke(null);
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                return null;
+            }
+        }
+        return null;
     }
 
 }

@@ -27,17 +27,28 @@ package io.fairyproject.bukkit.events;
 import io.fairyproject.container.InjectableComponent;
 import io.fairyproject.event.EventNodeImpl;
 import org.bukkit.event.Event;
+import org.jetbrains.annotations.NotNull;
 
 @InjectableComponent
 public class BukkitEventNode extends EventNodeImpl<Event> {
+
+    private final GlobalEventListener eventListener;
+
     public BukkitEventNode(GlobalEventListener eventListener) {
         super("bukkit-global", BukkitEventFilter.ALL, null);
 
+        this.eventListener = eventListener;
         eventListener.addListener(this::call);
     }
 
     @Override
     protected boolean isGlobalNode() {
         return true;
+    }
+
+    @Override
+    protected void invalidateEvent(@NotNull Class<? extends Event> eventClass) {
+        super.invalidateEvent(eventClass);
+        this.eventListener.listenTo(eventClass);
     }
 }
