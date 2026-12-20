@@ -305,7 +305,7 @@ public class EventNodeImpl<T> implements EventNode<T> {
         }
     }
 
-    private void invalidateEvent(Class<? extends T> eventClass) {
+    protected void invalidateEvent(Class<? extends T> eventClass) {
         forTargetEvents(eventClass, type -> {
             Handle<T> handle = handleMap.get(type);
             // no handle has been requested for this type yet, so there is no cached consumer to invalidate
